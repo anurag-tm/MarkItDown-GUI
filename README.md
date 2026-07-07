@@ -2,7 +2,7 @@
 
 **A desktop GUI wrapper for the original [microsoft/markitdown](https://github.com/microsoft/markitdown): a Python tool for converting files and office documents to Markdown.**
 
-Designed by Anurag Sharma (Anurag-TM), this lightweight application makes Microsoft's powerful command-line conversion library accessible to everyone. Convert Documents (PDF, Word, Excel), Images, Audio, Video, and Data files into clean Markdown (`.md`) format with just a few clicks—no terminal, coding, or Python experience required!
+This lightweight application makes Microsoft's powerful command-line conversion library accessible to everyone. Convert Documents (PDF, Word, Excel), Images, Audio, Video, and Data files into clean Markdown (`.md`) format with just a few clicks—no terminal, coding, or Python experience required!
 
 ---
 
