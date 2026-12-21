@@ -1,77 +1,66 @@
-# 📄 Universal MarkItDown Converter (GUI)
+# MarkItDown Offline
 
-**A desktop GUI wrapper for the original [microsoft/markitdown](https://github.com/microsoft/markitdown): a Python tool for converting files and office documents to Markdown.**
+This local prototype extends [MarkItDown-GUI](https://github.com/anurag-tm/MarkItDown-GUI) with streaming conversion, optional local speech recognition and OCR. Conversion does not require an internet connection once the dependencies, model and language files are provisioned.
 
-This lightweight application makes Microsoft's powerful command-line conversion library accessible to everyone. Convert Documents (PDF, Word, Excel), Images, Audio, Video, and Data files into clean Markdown (`.md`) format with just a few clicks—no terminal, coding, or Python experience required!
+## Format handling
 
----
+| Format | Local processing |
+| --- | --- |
+| Audio and video | FFmpeg decodes audio in overlapping 30-second chunks. Faster Whisper uses a local CTranslate2 model on CPU and writes timestamped text. |
+| PDF | PyMuPDF extracts text page by page. Optional Tesseract OCR runs on pages with no extracted text. MarkItDown layout mode is available for text PDFs. |
+| Images | Pillow reads dimensions and selected metadata. Enable OCR to extract text with Tesseract. |
+| XLSX | openpyxl reads cached cell values in read-only mode. MarkItDown layout mode is available. |
+| CSV | Rows stream directly to Markdown. The first nonempty row is the header. |
+| DOCX, PPTX, HTML | The corresponding local MarkItDown converter handles document structure. These converters can still use substantial memory. |
+| TXT, Markdown, JSON, JSONL, XML | Text is copied in chunks using the selected encoding. JSON and XML remain in their original text format. |
+| ZIP | Members are spooled to temporary disk files one at a time. Nested archives are skipped. Media requires a model selection. |
 
-## ⚠️ Acknowledgements & Credits
-The core conversion engine is entirely the work of Microsoft. I did not create the underlying `markitdown` library. My contribution to this project is solely the custom graphical interface and the Windows setup installer designed to help non-technical users access this tool easily. All credit for the markdown conversion logic goes to the original developers at Microsoft. 
+The GUI runs each conversion in a worker process and supports cancellation. Results are published after successful conversion. The structured mode can take longer and use more memory. Fast PDF text can lose tables and reading order. OCR is intended for textless pages and can miss images on mixed text pages. Excel formulas without cached values may be blank.
 
----
+## Offline setup
 
-## 💡 What Does This App Do? 
+Use Python 3.11 or newer with Tkinter. Prepare a compatible wheel directory and local tool and model files on the target machine. The commands below use an existing wheel directory and disable package indexes. Replace the example path with your own.
 
-Imagine you have a Microsoft Word document (`.docx`), a PDF report, or an Excel spreadsheet full of text, headers, and tables. You need to convert all that text into a clean **Markdown** file so you can use it in apps like Notion, Obsidian, or feed it into an AI.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links D:\wheelhouse -r requirements-fast.txt
+# Optional document layout converters
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links D:\wheelhouse -r requirements-structured.txt
+# Optional local transcription
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links D:\wheelhouse -r requirements-speech.txt
+.\.venv\Scripts\python.exe Mark_it_down.py
+```
 
-* **❌ Without This App:** To use Microsoft's conversion tool, you would have to open a black command prompt terminal, configure Python environments, and write out complex terminal commands without making a single typo.
-* **✅ With This App:** You double-click the desktop icon, a clean window opens, you click **Browse** to select your file, and click **CONVERT**. Your document is instantly turned into a beautifully formatted Markdown file.
+For audio and video, place FFmpeg on PATH and select a local CTranslate2 Whisper model folder in the GUI. The folder must contain model.bin, config.json and tokenizer.json and the other files required by that model. Faster Whisper is called with local-files-only enabled. No model download is attempted by the app. Small quantized models generally use less memory. Accuracy and speed depend on the model and CPU. Video processing transcribes the audio track only.
 
-### Supported Formats
-* **Documents:** Word (`.docx`), PDF (`.pdf`), PowerPoint (`.pptx`)
-* **Spreadsheets:** Excel (`.xlsx`), Data sheets (`.csv`, `.json`)
-* **Media:** Extracts text from Images (`.jpg`, `.png`) or transcribes Audio/Video files (`.mp3`, `.mp4`)
-* **Archives:** ZIP files (`.zip`)
+For OCR, place Tesseract on PATH with the required local language data. Enable local OCR and enter an installed language code such as eng. PDF OCR also requires PyMuPDF. Image OCR uses Pillow and processes the first frame of animated images.
 
----
+## Command line
 
-## 🤖 Why AI Loves Markdown (The Token Efficiency Secret)
+```powershell
+python offline_converter.py input.mp3 output.md --speech-model D:\models\whisper --language en
+python offline_converter.py scan.pdf output.md --ocr --ocr-language eng
+python offline_converter.py input.xlsx output.md --structured
+python offline_converter.py input.csv output.md --encoding cp1252
+python -m unittest -v
+python benchmark_csv.py --mib 400
+```
 
-If you use Large Language Models (like ChatGPT, Claude, or Gemini) to summarize, analyze, or extract data from your documents, converting them to Markdown first is essential:
+Use --overwrite to replace an existing output. OCR takes precedence over structured PDF mode. The benchmark generates and deletes temporary files and needs roughly twice the input size in free disk space. Optional psutil enables sampled memory reporting.
 
-### 1. Eliminating "Token Exhaustion"
-When you upload a standard `.docx` or `.pdf` directly to an AI, it is forced to read thousands of hidden XML tags, styling codes, and layout coordinates. 
-* **The Problem:** All of that invisible junk consumes your limited "token window." It costs you more money (if using an API) and limits how much actual text the AI can process. 
-* **The Solution:** MarkItDown strips away 100% of the useless styling data, leaving only the pure text. You save thousands of tokens, allowing you to feed much larger documents into the AI.
+## Windows packaging
 
-### 2. Higher Accuracy & Fewer Hallucinations
-AI models are natively trained on Markdown. They inherently understand that `#` means a main title, `##` is a subtitle, and `| Text |` is a table. When you provide a clean `.md` file, the AI instantly understands the structural hierarchy of your document without getting confused by weird page breaks.
+Build in a clean environment with the selected dependencies and PyInstaller installed from the offline wheel directory. One-folder builds avoid unpacking a single executable at each launch.
 
-### 3. Perfectly Preserved Tables
-Extracting tabular data from a PDF usually results in a chaotic wall of broken text. MarkItDown intelligently preserves tables, ensuring that the AI can actually read and analyze your structured data perfectly.
+```powershell
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links D:\wheelhouse pyinstaller
+.\.venv\Scripts\python.exe -m PyInstaller --clean --noconfirm --onedir --windowed --name MarkItDownOffline Mark_it_down.py
+```
 
----
+The Inno Setup script expects dist\MarkItDownOffline. FFmpeg, Tesseract, language data and speech models remain separate local prerequisites. PyInstaller hooks may need adjustments for the installed versions of CTranslate2, faster-whisper and MarkItDown. Test the packaged app on a clean offline Windows machine. Check PyMuPDF and all dependency and model licenses before distribution.
 
-## 🚀 How to Install and Run 
+## Validation and limitations
 
-You do not need Python installed on your computer to use this app.
+Unit tests cover streaming CSV and Excel, ZIP handling, worker startup, PDF dispatch and audio chunking with a mock speech model and local FFmpeg when available. A real speech model, Tesseract OCR, structured MarkItDown conversion and the packaged GUI require end-to-end validation on a machine with those dependencies. The PDF dispatch tests use a mock PyMuPDF module. Large individual rows, pages and workbook shared strings can still require substantial memory.
 
-1. Go to the **[Releases](../../releases/latest)** section on the right side of this GitHub page.
-2. Download the `MarkItDown_Setup.exe` file.
-3. Double-click the downloaded file to run the installation wizard. 
-4. A shortcut will be placed on your Desktop. Open it and start converting!
-
----
-
-## 🛠️ Troubleshooting Installation Errors
-
-### Error: "VCRUNTIME140.dll was not found" or "MSVCP140.dll is missing"
-If you see this system error when trying to open the app, your computer lacks the standard Microsoft background files required to run Python-compiled applications.
-* **The Fix:** Download and install the official **[Visual C++ Redistributable from Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe)**. Once installed, re-open the app and it will work perfectly!
-
-### Antivirus / Windows Defender Warnings
-Because this app is freshly compiled and open-source (not digitally signed with an expensive corporate certificate), Windows Defender might flag it with a blue screen saying "Windows protected your PC." 
-* **The Fix:** Click **More info** and then click **Run anyway**. The app is entirely safe, and you can verify the source code right here in the repository.
-
----
-
-## 💻 For Developers (Building from Source)
-
-If you want to edit the GUI code or build the standalone `.exe` yourself:
-
-1. Clone this repository to your local machine.
-2. Create a clean Python virtual environment and activate it.
-3. Install the dependencies: 
-   ```cmd
-   pip install "markitdown[all]" pyinstaller pillow
+The original GUI uses MarkItDown on the Tkinter thread. Upstream [audio transcription](https://github.com/microsoft/markitdown/blob/main/packages/markitdown/src/markitdown/converters/_transcribe_audio.py) calls Google speech recognition. This prototype replaces that path with local transcription.
