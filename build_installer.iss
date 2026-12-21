@@ -1,25 +1,24 @@
+; Build after creating the PyInstaller onedir distribution.
 [Setup]
-AppName=MarkItDown Converter
-AppVersion=1.0
-DefaultDirName={autopf}\MarkItDownConverter
-DefaultGroupName=MarkItDown Converter
-OutputDir=.\InstallerOutput
-OutputBaseFilename=MarkItDown_Setup
+AppName=MarkItDown Offline
+AppVersion=0.1.0
+DefaultDirName={autopf}\MarkItDownOffline
+DefaultGroupName=MarkItDown Offline
+OutputDir=InstallerOutput
+OutputBaseFilename=MarkItDownOffline_Setup
 Compression=lzma
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64
 
 [Files]
-; Pulls your freshly compiled standalone app from the dist folder
-Source: "dist\Mark_it_down.exe"; DestDir: "{app}"; Flags: ignoreversion
-
-[Icons]
-; Automatically creates a clean shortcut on the user's desktop
-Name: "{autodesktop}\MarkItDown Converter"; Filename: "{app}\Mark_it_down.exe"; Tasks: desktopicon
+Source: "dist\MarkItDownOffline\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
+Name: "desktopicon"; Description: "Create a desktop shortcut"
+
+[Icons]
+Name: "{autodesktop}\MarkItDown Offline"; Filename: "{app}\MarkItDownOffline.exe"; Tasks: desktopicon
+Name: "{group}\MarkItDown Offline"; Filename: "{app}\MarkItDownOffline.exe"
 
 [Run]
-; Launches the converter smoothly at the end of the installer
-Filename: "{app}\Mark_it_down.exe"; Description: "Launch MarkItDown Converter"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\MarkItDownOffline.exe"; Description: "Launch MarkItDown Offline"; Flags: nowait postinstall skipifsilent
